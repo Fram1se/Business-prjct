@@ -13,8 +13,37 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QTabWidget, QWidget,
 from PyQt5.QtCore import Qt, QSize, QTimer, pyqtSignal
 from PyQt5.QtGui import QFont, QPainter, QColor, QTransform, QPixmap, QBrush, QPen
 
+# ============= НАСТРОЙКИ ПУТЕЙ =============
+# Получаем путь к папке, где находится программа
+PROGRAM_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Создаем папку для данных, если её нет
+DATA_DIR = os.path.join(PROGRAM_DIR, "app_data")
+if not os.path.exists(DATA_DIR):
+    os.makedirs(DATA_DIR)
+
+# Создаем папку для изображений внутри папки данных
+IMAGES_DIR = os.path.join(DATA_DIR, "product_images")
+if not os.path.exists(IMAGES_DIR):
+    os.makedirs(IMAGES_DIR)
+
+# Пути к файлам базы данных
+PRODUCTS_FILE = os.path.join(DATA_DIR, "products.json")
+SALES_FILE = os.path.join(DATA_DIR, "sales.json")
+
+# Выводим информацию о путях при запуске
+print("=" * 50)
+print("📁 ПУТИ СОХРАНЕНИЯ ДАННЫХ:")
+print(f"📂 Папка программы: {PROGRAM_DIR}")
+print(f"📂 Папка данных: {DATA_DIR}")
+print(f"🖼️ Папка изображений: {IMAGES_DIR}")
+print(f"📦 Файл товаров: {PRODUCTS_FILE}")
+print(f"💰 Файл продаж: {SALES_FILE}")
+print("=" * 50)
+# ===========================================
+
 class VerticalTabBar(QTabBar):
-    """Вертикальная панель вкладок с повернутым текстом на 45 градусов"""
+    """Вертикальная панель вкладок с повернутым текстом"""
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setDrawBase(False)
@@ -25,7 +54,7 @@ class VerticalTabBar(QTabBar):
         return QSize(size.height() + 20, size.width() + 10)
     
     def paintEvent(self, event):
-        """Отрисовываем вкладки с повернутым текстом на 45 градусов"""
+        """Отрисовываем вкладки с повернутым текстом"""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         
@@ -58,9 +87,9 @@ class VerticalTabBar(QTabBar):
             
             painter.drawRoundedRect(rounded_rect, radius, radius)
             
-            # Поворачиваем текст на 45 градусов
+            # Поворачиваем текст
             painter.translate(rect.center())
-            painter.rotate(45)
+            painter.rotate(0)
             painter.translate(-rect.center())
             
             # Рисуем текст
@@ -174,16 +203,17 @@ class ImageWidget(QWidget):
     def copy_and_set_image(self, file_path):
         """Копирует изображение в папку проекта и устанавливает его"""
         try:
-            # Создаем папку для изображений если её нет
-            if not os.path.exists("product_images"):
-                os.makedirs("product_images")
+            # Используем глобальную папку для изображений
+            global IMAGES_DIR
+            if not os.path.exists(IMAGES_DIR):
+                os.makedirs(IMAGES_DIR)
             
             # Генерируем уникальное имя файла
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
             filename = os.path.basename(file_path)
             name, ext = os.path.splitext(filename)
             new_filename = f"{name}_{timestamp}{ext}"
-            new_path = os.path.join("product_images", new_filename)
+            new_path = os.path.join(IMAGES_DIR, new_filename)
             
             # Копируем файл
             shutil.copy2(file_path, new_path)
@@ -236,11 +266,12 @@ class ImageWidget(QWidget):
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
             filename = f"image_{timestamp}.png"
             
-            # Создаем папку для изображений если её нет
-            if not os.path.exists("product_images"):
-                os.makedirs("product_images")
+            # Используем глобальную папку для изображений
+            global IMAGES_DIR
+            if not os.path.exists(IMAGES_DIR):
+                os.makedirs(IMAGES_DIR)
             
-            filepath = os.path.join("product_images", filename)
+            filepath = os.path.join(IMAGES_DIR, filename)
             
             # Сохраняем изображение
             if pixmap.save(filepath, "PNG"):
@@ -424,7 +455,7 @@ class DatabaseWidget(QWidget):
     
     def __init__(self):
         super().__init__()
-        self.data_file = "products.json"
+        self.data_file = PRODUCTS_FILE  # Используем глобальный путь
         self.products = self.load_data()
         self.initUI()
         
@@ -760,7 +791,7 @@ class SalesWidget(QWidget):
     def __init__(self, db_widget):
         super().__init__()
         self.db_widget = db_widget
-        self.sales_file = "sales.json"
+        self.sales_file = SALES_FILE  # Используем глобальный путь
         self.sales = self.load_sales()
         self.initUI()
         
@@ -961,10 +992,6 @@ class SalesWidget(QWidget):
                 item = QListWidgetItem(f"{product['name']} - {product['quantity']} шт. - {product['price']}₽")
                 item.setData(Qt.UserRole, product)
                 self.product_combo.addItem(item)
-        
-        # Информируем пользователя
-        if products_with_stock:
-            QMessageBox.information(self, "Информация", f"Загружено {len(products_with_stock)} товаров")
     
     def add_sale(self):
         if not self.product_combo.selectedItems():
@@ -1037,8 +1064,12 @@ class SalesWidget(QWidget):
             QMessageBox.warning(self, "Ошибка", "Нет данных для экспорта")
             return
         
+        # Предлагаем сохранить в папку данных
+        default_filename = f"sales_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        default_path = os.path.join(DATA_DIR, default_filename)
+        
         file_path, _ = QFileDialog.getSaveFileName(self, "Сохранить файл", 
-                                                   f"sales_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
+                                                   default_path,
                                                    "CSV файлы (*.csv)")
         
         if file_path:
@@ -1134,12 +1165,31 @@ class MainWindow(QMainWindow):
         # Создаем строку меню
         menubar = self.menuBar()
         file_menu = menubar.addMenu("Файл")
+        
+        # Добавляем пункт "Открыть папку с данными"
+        open_data_action = file_menu.addAction("📁 Открыть папку с данными")
+        open_data_action.triggered.connect(self.open_data_folder)
+        
+        file_menu.addSeparator()
+        
         exit_action = file_menu.addAction("Выход")
         exit_action.triggered.connect(self.close)
         
         help_menu = menubar.addMenu("Помощь")
         about_action = help_menu.addAction("О программе")
         about_action.triggered.connect(self.show_about)
+    
+    def open_data_folder(self):
+        """Открывает папку с данными в проводнике"""
+        import subprocess
+        import platform
+        
+        if platform.system() == "Windows":
+            os.startfile(DATA_DIR)
+        elif platform.system() == "Darwin":  # macOS
+            subprocess.run(["open", DATA_DIR])
+        else:  # Linux
+            subprocess.run(["xdg-open", DATA_DIR])
     
     def init_stats_tab(self):
         """Инициализирует вкладку статистики"""
@@ -1227,6 +1277,16 @@ class MainWindow(QMainWindow):
                         <li><b>Версия программы:</b> 2.0</li>
                     </ul>
                 </div>
+                
+                <div style="background-color: #3a3a3a; border: 2px solid #17a2b8; border-radius: 15px; padding: 15px; margin: 10px 0;">
+                    <h2 style="color: #17a2b8;">📁 Расположение данных:</h2>
+                    <ul style="font-size: 14px; line-height: 1.6; color: #ffffff;">
+                        <li><b>Папка данных:</b><br><code style="font-size: 11px;">{DATA_DIR}</code></li>
+                        <li><b>Файл товаров:</b><br><code style="font-size: 11px;">{PRODUCTS_FILE}</code></li>
+                        <li><b>Файл продаж:</b><br><code style="font-size: 11px;">{SALES_FILE}</code></li>
+                        <li><b>Папка изображений:</b><br><code style="font-size: 11px;">{IMAGES_DIR}</code></li>
+                    </ul>
+                </div>
             </div>
             """
             
@@ -1243,7 +1303,7 @@ class MainWindow(QMainWindow):
     def show_about(self):
         QMessageBox.about(self, "О программе", 
                          "<h2 style='color:#ffd700;'>📱 Управление продажами</h2>"
-                         "<p><b>Версия 1.0</b></p>"
+                         "<p><b>Версия 1.1</b></p>"
                          "<p>Мощная система для учета продаж и товаров</p>"
                          "<br>"
                          "<h3>✨ Возможности:</h3>"
@@ -1256,7 +1316,11 @@ class MainWindow(QMainWindow):
                          "<li>🖼️ Вставка изображений (Ctrl+V)</li>"
                          "<li>📁 Выбор файла изображения</li>"
                          "<li>🖱️ Drag & Drop изображений</li>"
+                         "<li>📂 Все данные сохраняются в папку app_data/</li>"
                          "</ul>"
+                         "<br>"
+                         "<h3>📁 Расположение данных:</h3>"
+                         f"<p><code>{DATA_DIR}</code></p>"
                          "<br>"
                          "<p>© 2024 Все права защищены</p>")
 
